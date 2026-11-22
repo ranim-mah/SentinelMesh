@@ -41,6 +41,27 @@ public class AlertDatabase {
 
         jdbcTemplate.execute(sql);
 
+        // Reconcile historical NODE_DOWN alerts that have a later recovery.
+        String reconciliationSql = """
+                UPDATE alerts
+                SET resolved = 1
+                WHERE alert_type = 'NODE_DOWN'
+                  AND resolved = 0
+                  AND EXISTS (
+                      SELECT 1
+                      FROM alerts recovered
+                      WHERE recovered.node_id = alerts.node_id
+                        AND recovered.alert_type = 'NODE_RECOVERED'
+                        AND recovered.id > alerts.id
+                  )
+                """;
+
+        int reconciled = jdbcTemplate.update(reconciliationSql);
+
+        System.out.println(
+                "Historical NODE_DOWN alerts reconciled: " + reconciled
+        );
+
         System.out.println("Alerts table ready!");
     }
 
@@ -92,6 +113,27 @@ public class AlertDatabase {
         );
 
         recoveryService.processAlert(alertId, nodeId, alertType);
+    }
+
+    public int resolveAlerts(String nodeId, String alertType) {
+
+        String sql = """
+                UPDATE alerts
+                SET resolved = 1
+                WHERE node_id = ?
+                  AND alert_type = ?
+                  AND resolved = 0
+                """;
+
+        int updated = jdbcTemplate.update(sql, nodeId, alertType);
+
+        System.out.println(
+                "ALERTS RESOLVED: " + updated
+                + " - " + alertType
+                + " - " + nodeId
+        );
+
+        return updated;
     }
 
     public List<Map<String, Object>> findAllAlerts() {

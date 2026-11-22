@@ -106,6 +106,8 @@ public class NodeHealthService {
                 );
 
             } else if ("UP".equals(currentStatus)) {
+                alertDatabase.resolveAlerts(nodeId, "NODE_DOWN");
+
                 alertDatabase.createAlert(
                         nodeId,
                         "NODE_RECOVERED",
