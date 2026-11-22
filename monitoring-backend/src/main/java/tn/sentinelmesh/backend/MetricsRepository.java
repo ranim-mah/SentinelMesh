@@ -43,7 +43,7 @@ public class MetricsRepository {
     public List<Map<String, Object>> findLatestPerNode() {
 
         String sql = """
-                SELECT m.id, m.node_id, m.metric_timestamp,
+                SELECT m.id, m.node_id, m.metric_timestamp, m.received_at,
                        m.cpu_usage, m.ram_usage, m.disk_usage
                 FROM metrics m
                 INNER JOIN (
@@ -66,4 +66,25 @@ public class MetricsRepository {
 
         return jdbcTemplate.queryForList(sql, String.class);
     }
+
+    public String findLatestSourceIp(String nodeId) {
+
+        String sql = """
+                SELECT source_ip
+                FROM metrics
+                WHERE node_id = ?
+                  AND source_ip IS NOT NULL
+                ORDER BY id DESC
+                LIMIT 1
+                """;
+
+        List<String> results = jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> rs.getString("source_ip"),
+                nodeId
+        );
+
+        return results.isEmpty() ? null : results.get(0);
+    }
+
 }

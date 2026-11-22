@@ -9,9 +9,17 @@ public class RecoveryService {
 
     private final RecoveryPolicy recoveryPolicy;
     private final RecoveryDatabase recoveryDatabase;
+    private final MetricsRepository metricsRepository;
+    private final RecoveryExecutor recoveryExecutor;
 
-    public RecoveryService(RecoveryDatabase recoveryDatabase) {
+    public RecoveryService(
+            RecoveryDatabase recoveryDatabase,
+            MetricsRepository metricsRepository,
+            RecoveryExecutor recoveryExecutor) {
+
         this.recoveryDatabase = recoveryDatabase;
+        this.metricsRepository = metricsRepository;
+        this.recoveryExecutor = recoveryExecutor;
         this.recoveryPolicy = new RecoveryPolicy();
     }
 
@@ -29,34 +37,43 @@ public class RecoveryService {
             return;
         }
 
-        String details = switch (action) {
-            case DIAGNOSE_CPU ->
-                    "CPU diagnostic selected. No system changes performed.";
+        String targetIp = metricsRepository.findLatestSourceIp(nodeId);
 
-            case DIAGNOSE_MEMORY ->
-                    "Memory diagnostic selected. No system changes performed.";
+        if (targetIp == null || targetIp.isBlank()) {
 
-            case DIAGNOSE_DISK ->
-                    "Disk diagnostic selected. No system changes performed.";
+            recoveryDatabase.saveRecovery(
+                    alertId,
+                    nodeId,
+                    alertType,
+                    action.name(),
+                    "FAILED",
+                    "No source IP found for node: " + nodeId
+            );
 
-            case CHECK_NODE_CONNECTIVITY ->
-                    "Connectivity check selected. No system changes performed.";
+            return;
+        }
 
-            case NO_ACTION ->
-                    "No recovery action required.";
-        };
+        System.out.println("RECOVERY TARGET: " + nodeId);
+        System.out.println("RECOVERY TARGET IP: " + targetIp);
+        System.out.println("RECOVERY ACTION: " + action);
+
+        String details = recoveryExecutor.execute(action, targetIp, nodeId);
+
+        String status = details.startsWith("Target IP:")
+                && details.contains("Exit code: 0")
+                ? "EXECUTED"
+                : "FAILED";
 
         recoveryDatabase.saveRecovery(
                 alertId,
                 nodeId,
                 alertType,
                 action.name(),
-                "SIMULATED",
+                status,
                 details
         );
 
-        System.out.println(
-                "RECOVERY LINKED TO ALERT ID: " + alertId
-        );
+        System.out.println("RECOVERY STATUS: " + status);
+        System.out.println("RECOVERY LINKED TO ALERT ID: " + alertId);
     }
 }

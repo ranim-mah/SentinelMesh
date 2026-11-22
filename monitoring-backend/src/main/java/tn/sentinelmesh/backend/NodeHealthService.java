@@ -28,6 +28,10 @@ public class NodeHealthService {
     private final Map<String, Integer> thresholdCounters =
             new ConcurrentHashMap<>();
 
+    // A node must fail 3 consecutive health checks before being declared DOWN.
+    private final Map<String, Integer> downConfirmationCounters =
+            new ConcurrentHashMap<>();
+
     private final Map<String, Boolean> activeResourceAlerts =
             new ConcurrentHashMap<>();
 
@@ -55,6 +59,28 @@ public class NodeHealthService {
 
     @Scheduled(fixedRate = 5000)
     public void monitorNodeStatusChanges() {
+
+        // Only the scheduled health check may update DOWN confirmation counters.
+        List<Map<String, Object>> latestMetrics =
+                repository.findLatestPerNode();
+
+        for (Map<String, Object> metric : latestMetrics) {
+            String nodeId = metric.get("node_id").toString();
+            String receivedAt = metric.get("received_at").toString();
+
+            LocalDateTime lastSeen = LocalDateTime.parse(receivedAt);
+
+            long secondsSinceLastMetric = Math.max(
+                    0,
+                    Duration.between(lastSeen, LocalDateTime.now()).getSeconds()
+            );
+
+            if (secondsSinceLastMetric > DOWN_THRESHOLD_SECONDS) {
+                downConfirmationCounters.merge(nodeId, 1, Integer::sum);
+            } else {
+                downConfirmationCounters.remove(nodeId);
+            }
+        }
 
         List<Map<String, Object>> currentStatuses = getNodeStatuses();
 
@@ -101,7 +127,7 @@ public class NodeHealthService {
 
             String nodeId = metric.get("node_id").toString();
 
-            String timestamp = metric.get("metric_timestamp").toString();
+            String timestamp = metric.get("received_at").toString();
 
             String previousTimestamp =
                     lastProcessedTimestamps.put(nodeId, timestamp);
@@ -201,22 +227,27 @@ public class NodeHealthService {
 
             String nodeId = (String) metric.get("node_id");
             String timestamp = (String) metric.get("metric_timestamp");
+            String receivedAt = (String) metric.get("received_at");
 
-            LocalDateTime lastSeen = LocalDateTime.parse(timestamp);
+            LocalDateTime lastSeen = LocalDateTime.parse(receivedAt);
 
             long secondsSinceLastMetric = Math.max(
                     0,
                     Duration.between(lastSeen, LocalDateTime.now()).getSeconds()
             );
 
-            String status = secondsSinceLastMetric
-                    > DOWN_THRESHOLD_SECONDS ? "DOWN" : "UP";
+            // Read-only: the API must never modify confirmation counters.
+            int downCount = downConfirmationCounters.getOrDefault(nodeId, 0);
+
+            String status = downCount >= REQUIRED_CONSECUTIVE_READINGS
+                    ? "DOWN" : "UP";
 
             Map<String, Object> nodeStatus = new LinkedHashMap<>();
 
             nodeStatus.put("node_id", nodeId);
             nodeStatus.put("status", status);
             nodeStatus.put("last_seen", timestamp);
+            nodeStatus.put("received_at", receivedAt);
             nodeStatus.put("seconds_since_last_metric", secondsSinceLastMetric);
             nodeStatus.put("cpu_usage", metric.get("cpu_usage"));
             nodeStatus.put("ram_usage", metric.get("ram_usage"));

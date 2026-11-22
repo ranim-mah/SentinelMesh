@@ -82,7 +82,10 @@ public class GatewayApplication {
                     System.out.println("RAM Usage  : " + metrics.get("RAM") + "%");
                     System.out.println("Disk Usage : " + metrics.get("DISK") + "%");
 
-                    producer.send(topic, message);
+                    String enrichedMessage =
+                            message + ";SOURCE_IP=" + sender;
+
+                    producer.send(topic, enrichedMessage);
 
                     System.out.println("JMS Status : Message published!");
                     System.out.println("==================================");
