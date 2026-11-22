@@ -1,0 +1,69 @@
+package tn.sentinelmesh.backend;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Map;
+
+@Repository
+public class MetricsRepository {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public MetricsRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public List<Map<String, Object>> findAll() {
+
+        String sql = """
+                SELECT id, node_id, metric_timestamp,
+                       cpu_usage, ram_usage, disk_usage
+                FROM metrics
+                ORDER BY id DESC
+                """;
+
+        return jdbcTemplate.queryForList(sql);
+    }
+
+    public List<Map<String, Object>> findLatest() {
+
+        String sql = """
+                SELECT id, node_id, metric_timestamp,
+                       cpu_usage, ram_usage, disk_usage
+                FROM metrics
+                ORDER BY id DESC
+                LIMIT 1
+                """;
+
+        return jdbcTemplate.queryForList(sql);
+    }
+
+    public List<Map<String, Object>> findLatestPerNode() {
+
+        String sql = """
+                SELECT m.id, m.node_id, m.metric_timestamp,
+                       m.cpu_usage, m.ram_usage, m.disk_usage
+                FROM metrics m
+                INNER JOIN (
+                    SELECT node_id, MAX(id) AS latest_id
+                    FROM metrics
+                    GROUP BY node_id
+                ) latest ON m.id = latest.latest_id
+                """;
+
+        return jdbcTemplate.queryForList(sql);
+    }
+
+    public List<String> findAllNodes() {
+
+        String sql = """
+                SELECT DISTINCT node_id
+                FROM metrics
+                ORDER BY node_id
+                """;
+
+        return jdbcTemplate.queryForList(sql, String.class);
+    }
+}
