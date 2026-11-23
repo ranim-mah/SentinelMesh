@@ -39,3 +39,4 @@ dist/
 build/
 target/
 *.log
+*.backup-*
