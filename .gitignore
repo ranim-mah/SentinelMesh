@@ -40,3 +40,4 @@ build/
 target/
 *.log
 *.backup-*
+*.backup-*
