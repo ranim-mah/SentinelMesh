@@ -1,6 +1,7 @@
 package tn.sentinelmesh.backend;
 
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +19,11 @@ public class NodeHealthService {
 
     private static final long DOWN_THRESHOLD_SECONDS = 15;
     private static final int REQUIRED_CONSECUTIVE_READINGS = 3;
+
+    @Value("${sentinel.health.startup-grace-seconds:45}")
+    private long startupGraceSeconds;
+
+    private final LocalDateTime startupTime = LocalDateTime.now();
 
     private final MetricsRepository repository;
     private final AlertDatabase alertDatabase;
@@ -54,11 +60,22 @@ public class NodeHealthService {
             previousStatuses.put(nodeId, status);
         }
 
-        System.out.println("Node health monitoring initialized!");
+        System.out.println(
+                "Node health monitoring initialized. Startup grace: "
+                        + startupGraceSeconds + " seconds."
+        );
     }
 
     @Scheduled(fixedRate = 5000)
     public void monitorNodeStatusChanges() {
+
+        long startupAge = Duration.between(
+                startupTime, LocalDateTime.now()
+        ).getSeconds();
+
+        if (startupAge < startupGraceSeconds) {
+            return;
+        }
 
         // Only the scheduled health check may update DOWN confirmation counters.
         List<Map<String, Object>> latestMetrics =

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 @Component
 public class RecoveryExecutor {
 
-    private static final long TIMEOUT_SECONDS = 15;
+    private static final long TIMEOUT_SECONDS = 30;
 
     private static final String SSH_KEY =
             System.getProperty("user.home")

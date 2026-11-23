@@ -1,11 +1,14 @@
 package tn.sentinelmesh.backend;
 
 import org.springframework.stereotype.Service;
+import java.time.LocalDateTime;
 import tn.sentinelmesh.recovery.RecoveryAction;
 import tn.sentinelmesh.recovery.RecoveryPolicy;
 
 @Service
 public class RecoveryService {
+
+    private static final long RESTART_COOLDOWN_MINUTES = 2;
 
     private final RecoveryPolicy recoveryPolicy;
     private final RecoveryDatabase recoveryDatabase;
@@ -33,6 +36,31 @@ public class RecoveryService {
         if (action == RecoveryAction.NO_ACTION) {
             System.out.println(
                     "RECOVERY SKIPPED: No action required for " + alertType
+            );
+            return;
+        }
+
+        if (action == RecoveryAction.RESTART_AGENT
+                && recoveryDatabase.hasRecentAttempt(
+                        nodeId,
+                        action.name(),
+                        LocalDateTime.now().minusMinutes(
+                                RESTART_COOLDOWN_MINUTES
+                        ))) {
+
+            recoveryDatabase.saveRecovery(
+                    alertId,
+                    nodeId,
+                    alertType,
+                    action.name(),
+                    "SKIPPED_COOLDOWN",
+                    "Restart skipped: a recovery attempt for this node "
+                            + "was recorded within the last "
+                            + RESTART_COOLDOWN_MINUTES + " minutes."
+            );
+
+            System.out.println(
+                    "RECOVERY SKIPPED: cooldown active for " + nodeId
             );
             return;
         }

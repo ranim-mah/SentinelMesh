@@ -9,3 +9,33 @@ target/
 # Runtime database and temporary backups
 database/*.db
 *.bak
+
+# Secrets et configurations locales
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.secret
+
+# Bases de données et données d'exécution
+database/*.db
+*.sqlite
+*.sqlite3
+*.db
+
+# Sauvegardes et archives locales
+*.bak
+*.before-*
+*.tar.gz
+SentinelMesh-backups/
+backups/
+
+# Dépendances et compilations
+node_modules/
+dist/
+build/
+target/
+*.log

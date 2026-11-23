@@ -1,10 +1,20 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 cd /home/sentinel/SentinelMesh
 
-CP="monitoring-backend/target/classes:recovery-engine/target/classes:$(find /home/sentinel/.m2/repository -type f -name '*.jar' -printf '%p:')"
+CLASSES="monitoring-backend/target/classes"
+RECOVERY="recovery-engine/target/classes"
+DEPS="monitoring-backend/target/runtime-classpath.txt"
 
-exec /usr/bin/java -XX:TieredStopAtLevel=1 \
+if [[ ! -d "$CLASSES" || ! -d "$RECOVERY" || ! -s "$DEPS" ]]; then
+    echo "ERREUR : classes ou dépendances Backend introuvables."
+    exit 1
+fi
+
+CP="$CLASSES:$RECOVERY:$(cat "$DEPS")"
+
+exec /usr/bin/java \
+    -XX:TieredStopAtLevel=1 \
     -cp "$CP" \
     tn.sentinelmesh.backend.BackendApplication

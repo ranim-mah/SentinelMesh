@@ -1,8 +1,15 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 cd /home/sentinel/SentinelMesh
 
-CP="agents/target/classes:$(find /home/sentinel/.m2/repository -type f -name '*.jar' -printf '%p:')"
+CLASSES="agents/target/classes"
 
-exec /usr/bin/java -cp "$CP" tn.sentinelmesh.agents.AgentApplication
+if [[ ! -d "$CLASSES" ]]; then
+    echo "ERREUR : classes Agent introuvables."
+    exit 1
+fi
+
+exec /usr/bin/java \
+    -cp "$CLASSES" \
+    tn.sentinelmesh.agents.AgentApplication

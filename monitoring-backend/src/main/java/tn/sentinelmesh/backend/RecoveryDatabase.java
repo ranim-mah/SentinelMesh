@@ -37,6 +37,29 @@ public class RecoveryDatabase {
         System.out.println("Recovery history table ready!");
     }
 
+    public boolean hasRecentAttempt(
+            String nodeId,
+            String action,
+            LocalDateTime since) {
+
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM recovery_history
+                WHERE node_id = ?
+                  AND action = ?
+                  AND status IN ('EXECUTED', 'FAILED')
+                  AND julianday(created_at) >= julianday(?)
+                """,
+                Integer.class,
+                nodeId,
+                action,
+                since.toString()
+        );
+
+        return count != null && count > 0;
+    }
+
     public void saveRecovery(
             Integer alertId,
             String nodeId,
